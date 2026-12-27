@@ -1,0 +1,25 @@
+name: retry
+
+# Started by mac-app.yml when no Mac was free: a run can only be repeated once it has ended.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Run to repeat
+        required: true
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - run: |
+          until [ "$(gh api "repos/$REPO/actions/runs/$RUN" --jq .status)" = completed ]; do sleep 5; done
+          gh run rerun "$RUN" -R "$REPO" --failed

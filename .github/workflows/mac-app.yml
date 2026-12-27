@@ -5,13 +5,17 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Apple Silicon runner image
+        default: macos-15
 
 permissions:
   contents: write
 
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 45
     env:
       VERSION: 2.2.0
@@ -67,3 +71,26 @@ jobs:
         gh release create "mac-$VERSION-${{ github.run_number }}" "build/output/OwlPlug-$VERSION-$PLATFORM.dmg" \
           --target "$GITHUB_SHA" --title "OwlPlug $VERSION with uninstall manager (macOS Apple Silicon)" \
           --notes "Unofficial build of a modified OwlPlug, not signed by Apple. GPL-3.0, source code: this repository at the tagged commit."
+
+  # GitHub cancels a job when no Mac is free for 15 minutes, before any step. Only then, the build is queued again.
+  no-machine:
+    needs: mac
+    if: always() && needs.mac.result != 'success' && github.run_attempt < 8
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.run_id }}
+      ATTEMPT: ${{ github.run_attempt }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - run: |
+          job=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs" --jq '.jobs[] | select(.name == "mac") | .id')
+          if gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
+            gh workflow run retry.yml -R "$REPO" --ref "$BRANCH" -f run="$RUN"
+          else
+            echo "Not a missing machine: nothing to repeat."
+          fi
