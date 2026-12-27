@@ -7,6 +7,8 @@
 </sup>
 </p>
 
+> **Modified version of [OwlPlug](https://github.com/DropSnorz/OwlPlug)** (December 2026), not affiliated with its authors. It adds multiple selection, batch uninstall with backup and restore, and residue cleanup. The macOS app is available in the Releases of this repository.
+
 ---
 
 [![Owlplug Main](https://github.com/DropSnorz/OwlPlug/actions/workflows/main.yml/badge.svg)](https://github.com/DropSnorz/OwlPlug/actions/workflows/main.yml)
@@ -76,6 +78,21 @@ winget install --exact --id=OwlPlug.OwlPlug
 OwlPlug can discover VST2, VST3, AU and LV2 Plugins. OwlPlug is compatible with all previously installed plugins as long as they are all in a specific root directory, for example `C:/AudioPlugins`. Additional directories can be configured if your plugin setup is fragmented on the filesystem.
 
 After downloading OwlPlug, you can still organize (add, move, delete, ...) your plugins with a file explorer or with your favorite DAW without breaking anything.
+
+## Uninstall plugins
+
+Check plugins in any view of the *Plugins* tab (or press Space on the highlighted one), then click **Uninstall**. *Select all results* checks every plugin matching the current search and filters, and *Select by* checks all plugins of a format or manufacturer.
+
+Nothing is removed before you confirm. For each plugin, the review screen lists what will be removed, what will be preserved and why, dependencies, risks, and whether administrator rights are needed. Plugins with a serious warning (license files, used by another plugin, manufacturer uninstaller available) are not included until you check them.
+
+* **Backup first**: files are copied to `~/.owlplug/backups` and verified by checksum before the original is removed. Disk space is only released once the backup is deleted.
+* **Independent plugins**: a failure is reported on its own plugin, which is put back in place, and the others continue.
+* **Restore**: *History and cleanup > Uninstall history and restore* restores an operation, opens its report or permanently deletes its backup. Existing files are never overwritten. Operations interrupted by a crash are repaired at the next start.
+* **Residues**: *Find residues* lists obsolete entries, broken links and caches of removed plugins. Nothing is checked by default.
+
+On macOS, OwlPlug also looks at files outside the plugin. They are only removed if their exclusive ownership is proven: a cache named after the plugin bundle identifier, or a product directory entirely listed by the installer receipt. Presets, licenses, settings, sample banks, frameworks, services and anything uncertain are always preserved. Plugins installed for all users are removed after the standard macOS authorization dialog. On Windows and Linux, only the plugin itself is removed, and protected locations require running OwlPlug with sufficient rights.
+
+If the manufacturer provides an uninstaller, prefer it: OwlPlug offers to open it.
 
 ## Links management
 

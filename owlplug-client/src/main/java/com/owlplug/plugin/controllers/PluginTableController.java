@@ -26,7 +26,9 @@ import com.owlplug.core.utils.Async;
 import com.owlplug.core.utils.FileUtils;
 import com.owlplug.core.utils.PlatformUtils;
 import com.owlplug.plugin.components.PluginFilterState;
+import com.owlplug.plugin.components.PluginSelection;
 import com.owlplug.plugin.controllers.dialogs.DisablePluginDialogController;
+import com.owlplug.plugin.model.BinaryArchitecture;
 import com.owlplug.plugin.model.IPlugin;
 import com.owlplug.plugin.model.Plugin;
 import com.owlplug.plugin.model.PluginComponent;
@@ -36,7 +38,12 @@ import com.owlplug.plugin.services.PluginService;
 import com.owlplug.plugin.ui.PluginKindBadgeView;
 import com.owlplug.plugin.ui.PluginStateView;
 import java.io.File;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -46,6 +53,7 @@ import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -73,6 +81,8 @@ public class PluginTableController extends BaseController {
   private PluginService pluginService;
   @Autowired
   private LabelService labelService;
+  @Autowired
+  private PluginSelection selection;
 
   private final TableColumn<IPlugin, Plugin> labelsColumn = new TableColumn<>("Labels");
   private final SimpleStringProperty search = new SimpleStringProperty();
@@ -128,6 +138,7 @@ public class PluginTableController extends BaseController {
 
   private void createColumns() {
     TableColumn<IPlugin, String> nameColumn = new TableColumn<>("Name");
+    nameColumn.setPrefWidth(200);
     nameColumn.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getName()));
     TableColumn<IPlugin, PluginFormat> formatColumn = new TableColumn<>("Format");
     formatColumn.setCellValueFactory(
@@ -144,10 +155,16 @@ public class PluginTableController extends BaseController {
       }
     });
     TableColumn<IPlugin, String> manufacturerColumn = new TableColumn<>("Manufacturer");
+    manufacturerColumn.setPrefWidth(140);
     manufacturerColumn.setCellValueFactory(cellData ->
                                                new SimpleStringProperty(cellData.getValue().getManufacturerName()));
     TableColumn<IPlugin, String> versionColumn = new TableColumn<>("Version");
     versionColumn.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getVersion()));
+    TableColumn<IPlugin, String> architectureColumn = new TableColumn<>("Architecture");
+    architectureColumn.setPrefWidth(110);
+    architectureColumn.setCellValueFactory(cellData -> new SimpleStringProperty(
+        Optional.ofNullable(cellData.getValue().asPlugin().getArchitecture())
+            .orElse(BinaryArchitecture.UNKNOWN).getText()));
     TableColumn<IPlugin, String> categoryColumn = new TableColumn<>("Category");
     categoryColumn.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getCategory()));
     // Directory Column
@@ -218,9 +235,43 @@ public class PluginTableController extends BaseController {
       }
     });
 
-    tableView.getColumns().addAll(formatColumn, nameColumn, labelsColumn, versionColumn,
-        manufacturerColumn, categoryColumn, directoryColumn, scanDirectoryColumn, stateColumn);
+    tableView.getColumns().addAll(createSelectionColumn(), formatColumn, nameColumn, labelsColumn, versionColumn,
+        manufacturerColumn, architectureColumn, categoryColumn, directoryColumn, scanDirectoryColumn, stateColumn);
+    tableView.getSortOrder().setAll(List.of(manufacturerColumn, nameColumn, formatColumn));
 
+  }
+
+  /** Components can't be removed separately from the file containing them: only plugins have a checkbox. */
+  private TableColumn<IPlugin, IPlugin> createSelectionColumn() {
+    TableColumn<IPlugin, IPlugin> column = new TableColumn<>();
+    column.setSortable(false);
+    column.setReorderable(false);
+    column.setMinWidth(36);
+    column.setMaxWidth(36);
+    column.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue()));
+    column.setCellFactory(e -> new TableCell<>() {
+      @Override
+      public void updateItem(IPlugin item, boolean empty) {
+        super.updateItem(item, empty);
+        if (!empty && item instanceof Plugin plugin) {
+          CheckBox checkBox = new CheckBox();
+          checkBox.setSelected(selection.contains(plugin));
+          checkBox.setFocusTraversable(false);
+          checkBox.setOnAction(event -> selection.toggle(plugin));
+          setGraphic(checkBox);
+        } else {
+          setGraphic(null);
+        }
+      }
+    });
+    return column;
+  }
+
+  /**
+   * Returns plugins matching the current search and filters, including parents of matching components.
+   */
+  public Set<Plugin> getVisiblePlugins() {
+    return tableView.getItems().stream().map(IPlugin::asPlugin).collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   public void bindFilterState(PluginFilterState filterState) {

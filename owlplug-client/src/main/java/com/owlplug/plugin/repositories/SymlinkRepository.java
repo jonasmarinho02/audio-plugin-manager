@@ -28,4 +28,7 @@ public interface SymlinkRepository extends JpaRepository<Symlink, Long> {
   
   @Transactional
   void deleteByPathContainingIgnoreCase(String path);
+
+  @Transactional
+  void deleteByPath(String path);
 }

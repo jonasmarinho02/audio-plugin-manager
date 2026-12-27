@@ -25,7 +25,8 @@ import com.owlplug.core.utils.FX;
 import com.owlplug.core.utils.FileUtils;
 import com.owlplug.plugin.components.PluginTaskFactory;
 import com.owlplug.plugin.model.PluginDirectory;
-import com.owlplug.plugin.tasks.DirectoryRemoveTask;
+import com.owlplug.uninstall.services.UninstallService;
+import com.owlplug.uninstall.tasks.UninstallTask;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -50,6 +51,8 @@ public class RemoveDirectoryDialogController extends AbstractDialogController {
 
   @Autowired
   private PluginTaskFactory taskFactory;
+  @Autowired
+  private UninstallService uninstallService;
 
   private PluginDirectory directory;
   private Text descriptionText;
@@ -94,8 +97,10 @@ public class RemoveDirectoryDialogController extends AbstractDialogController {
     removeButton.getStyleClass().add("button-danger");
     removeButton.setOnAction(e -> {
       this.close();
-      taskFactory.create(new DirectoryRemoveTask(directory))
-          .setOnSucceeded(x -> taskFactory.createPluginScanTask(directory.getPath()).schedule())
+      PluginDirectory target = directory;
+      taskFactory.create(new UninstallTask<>("Remove directory " + target.getName(),
+          (progress, stop) -> uninstallService.removeDirectory(target, progress)))
+          .setOnSucceeded(x -> taskFactory.createPluginScanTask(target.getPath()).schedule())
           .schedule();
     });
 
@@ -114,7 +119,7 @@ public class RemoveDirectoryDialogController extends AbstractDialogController {
 
   private String baseDescription() {
     return "Do you really want to remove " + directory.getName()
-        + " and all of its content ? This will permanently delete it from your hard drive.";
+        + " and all of its content ? A backup is created first, and can be restored from the uninstall history.";
   }
 
   private void loadFileList() {
@@ -138,10 +143,10 @@ public class RemoveDirectoryDialogController extends AbstractDialogController {
       return new FileListResult(relativePaths, totalSize);
     }).thenAccept(result -> FX.run(() -> {
       descriptionText.setText("Do you really want to remove " + directory.getName()
-          + " and all of its content ? This will permanently delete "
+          + " and all of its content ? "
           + result.paths().size() + " files ("
           + FileUtils.humanReadableByteCount(result.totalSize(), true)
-          + ") from your hard drive.");
+          + ") will be removed. A backup is created first, and can be restored from the uninstall history.");
 
       List<String> displayedPaths = result.paths();
       if (displayedPaths.size() > MAX_DISPLAYED_FILES) {

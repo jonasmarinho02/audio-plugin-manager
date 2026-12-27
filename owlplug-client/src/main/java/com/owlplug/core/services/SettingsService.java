@@ -91,6 +91,15 @@ public class SettingsService extends BaseService {
       seedDefaultExtraDirectory(prefs, Prefs.Plugins.VST3_EXTRA_DIRECTORY, PluginFormat.VST3);
       seedDefaultExtraDirectory(prefs, Prefs.Plugins.LV2_EXTRA_DIRECTORY, PluginFormat.LV2);
     }
+    // Many macOS installers offer a "current user only" option, which writes plugins to the user library
+    if (this.getApplicationDefaults().getRuntimePlatform().getOperatingSystem().equals(OperatingSystem.MAC)) {
+      seedDefaultExtraDirectory(prefs, Prefs.Plugins.VST2_EXTRA_DIRECTORY, PluginFormat.VST2);
+      seedDefaultExtraDirectory(prefs, Prefs.Plugins.VST3_EXTRA_DIRECTORY, PluginFormat.VST3);
+      seedDefaultExtraDirectory(prefs, Prefs.Plugins.AU_EXTRA_DIRECTORY, PluginFormat.AU);
+      if (prefs.get(Prefs.Plugins.AU_DISCOVERY_ENABLED, null) == null) {
+        prefs.putBoolean(Prefs.Plugins.AU_DISCOVERY_ENABLED, Boolean.TRUE);
+      }
+    }
     if (prefs.get(Prefs.Plugins.VST2_DISCOVERY_ENABLED, null) == null) {
       prefs.putBoolean(Prefs.Plugins.VST2_DISCOVERY_ENABLED, Boolean.TRUE);
     }
@@ -121,6 +130,9 @@ public class SettingsService extends BaseService {
   private void seedDefaultExtraDirectory(ApplicationPreferences prefs, String extraDirKey, PluginFormat format) {
     if (prefs.get(extraDirKey, null) == null) {
       String systemPath = this.getApplicationDefaults().getLinuxSystemPluginPath(format);
+      if (systemPath == null) {
+        systemPath = this.getApplicationDefaults().getMacUserPluginPath(format);
+      }
       if (systemPath != null) {
         prefs.putList(extraDirKey, List.of(systemPath));
       }

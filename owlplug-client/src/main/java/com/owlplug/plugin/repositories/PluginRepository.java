@@ -47,4 +47,7 @@ public interface PluginRepository extends JpaRepository<Plugin, Long>, JpaSpecif
   
   @Transactional
   void deleteByPathContainingIgnoreCase(String path);
+
+  @Transactional
+  void deleteByPath(String path);
 }

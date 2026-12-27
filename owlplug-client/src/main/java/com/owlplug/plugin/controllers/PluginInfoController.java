@@ -19,8 +19,6 @@
 package com.owlplug.plugin.controllers;
 
 import atlantafx.base.controls.ToggleSwitch;
-import com.owlplug.controls.Dialog;
-import com.owlplug.controls.DialogLayout;
 import com.owlplug.core.components.ApplicationDefaults;
 import com.owlplug.core.components.ApplicationDefaults.Prefs;
 import com.owlplug.core.components.ImageCache;
@@ -31,10 +29,9 @@ import com.owlplug.core.ui.NoteTextArea;
 import com.owlplug.core.utils.Async;
 import com.owlplug.core.utils.FX;
 import com.owlplug.core.utils.PlatformUtils;
-import com.owlplug.plugin.components.PluginTaskFactory;
 import com.owlplug.plugin.controllers.dialogs.DisablePluginDialogController;
 import com.owlplug.plugin.events.PluginRefreshEvent;
-import com.owlplug.plugin.events.PluginUpdateEvent;
+import com.owlplug.plugin.model.BinaryArchitecture;
 import com.owlplug.plugin.model.Plugin;
 import com.owlplug.plugin.model.PluginComponent;
 import com.owlplug.plugin.model.PluginFootprint;
@@ -43,6 +40,7 @@ import com.owlplug.plugin.services.PluginService;
 import com.owlplug.plugin.ui.PluginComponentCellFactory;
 import com.owlplug.plugin.ui.PluginFormatBadgeView;
 import com.owlplug.plugin.ui.PluginStateView;
+import com.owlplug.uninstall.controllers.UninstallDialogController;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,7 +49,6 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
-import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
@@ -67,8 +64,6 @@ import javafx.scene.layout.BackgroundSize;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Text;
-import javafx.scene.text.TextFlow;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -84,7 +79,7 @@ public class PluginInfoController extends BaseController {
   @Autowired
   private ImageCache imageCache;
   @Autowired
-  private PluginTaskFactory pluginTaskFactory;
+  private UninstallDialogController uninstallDialogController;
   @Autowired
   private DisablePluginDialogController disableController;
   @Autowired
@@ -110,6 +105,8 @@ public class PluginInfoController extends BaseController {
   private Label pluginManufacturerLabel;
   @FXML
   private Label pluginCategoryLabel;
+  @FXML
+  private Label pluginArchitectureLabel;
   @FXML
   private PluginStateView pluginStateView;
   @FXML
@@ -162,7 +159,7 @@ public class PluginInfoController extends BaseController {
     });
 
     uninstallButton.setOnAction(e -> {
-      this.showUninstallDialog();
+      uninstallDialogController.show(List.of(pluginProperty.get()));
 
     });
 
@@ -214,8 +211,9 @@ public class PluginInfoController extends BaseController {
     pluginManufacturerLabel.setText(Optional.ofNullable(plugin.getManufacturerName()).orElse("Unknown"));
     pluginIdentifierLabel.setText(Optional.ofNullable(plugin.getUid()).orElse("Unknown"));
     pluginCategoryLabel.setText(Optional.ofNullable(plugin.getCategory()).orElse("Unknown"));
+    pluginArchitectureLabel.setText(Optional.ofNullable(plugin.getArchitecture())
+        .orElse(BinaryArchitecture.UNKNOWN).getText());
     pluginPathLabel.setText(plugin.getPath());
-    uninstallButton.setDisable(!new File(plugin.getPath()).canWrite());
 
     if (plugin.isDisabled()) {
       enableButton.setManaged(true);
@@ -301,49 +299,6 @@ public class PluginInfoController extends BaseController {
     }
   }
   
-  private void showUninstallDialog() {
-    DialogLayout layout = new DialogLayout();
-
-    layout.setHeading(new Label("Remove plugin"));
-
-    VBox vbox = new VBox(10);
-
-    Text messageText = new Text("This will permanently delete the file from your hard drive.");
-    vbox.getChildren().add(new TextFlow(messageText));
-
-    Plugin plugin = pluginProperty.get();
-    HBox pluginRow = new HBox(8);
-    pluginRow.setAlignment(Pos.CENTER_LEFT);
-    Label pluginNameLabel = new Label(plugin.getName());
-    pluginNameLabel.getStyleClass().add("label-emphase");
-    pluginRow.getChildren().addAll(
-        new PluginFormatBadgeView(plugin.getFormat(), this.getApplicationDefaults()), pluginNameLabel);
-    vbox.getChildren().add(pluginRow);
-
-    layout.setBody(vbox);
-
-    Dialog dialog = this.getDialogManager().newDialog();
-    Button cancelButton = new Button("Cancel");
-    cancelButton.setOnAction(cancelEvent -> {
-      dialog.close();
-    });
-
-    Button removeButton = new Button("Remove");
-    removeButton.setOnAction(removeEvent -> {
-      dialog.close();
-      pluginTaskFactory.createPluginRemoveTask(plugin)
-          // NOTE : PluginUpdateEvent should be raised in the plugin service
-          // once plugin service refactored to handle removal logic.
-          .setOnSucceeded(x -> publisher.publishEvent(new PluginUpdateEvent())).schedule();
-
-    });
-    removeButton.getStyleClass().add("button-danger");
-
-    layout.setActions(removeButton, cancelButton);
-    dialog.setContent(layout);
-    dialog.show();
-  }
-
   @EventListener
   private void handle(PluginRefreshEvent event) {
     FX.run(this::refresh);

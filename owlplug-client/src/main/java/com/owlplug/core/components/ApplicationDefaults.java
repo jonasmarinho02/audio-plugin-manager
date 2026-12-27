@@ -257,6 +257,22 @@ public class ApplicationDefaults {
     return null;
   }
 
+  /**
+   * Returns the per-user macOS plugin directory for a given format, or null on other operating systems.
+   */
+  public String getMacUserPluginPath(PluginFormat format) {
+    if (!runtimePlatformResolver.getCurrentPlatform().getOperatingSystem().equals(OperatingSystem.MAC)) {
+      return null;
+    }
+    String directory = switch (format) {
+      case VST2 -> "VST";
+      case VST3 -> "VST3";
+      case AU -> "Components";
+      case LV2 -> "LV2";
+    };
+    return Paths.get(System.getProperty("user.home"), "Library", "Audio", "Plug-Ins", directory).toString();
+  }
+
   public Image getDawApplicationImage(DawApplication application) {
     return switch (application) {
       case ABLETON -> abletonPlaceholderImage;

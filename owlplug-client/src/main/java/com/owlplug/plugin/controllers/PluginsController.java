@@ -24,6 +24,7 @@ import com.owlplug.core.controllers.BaseController;
 import com.owlplug.core.utils.Async;
 import com.owlplug.core.utils.FX;
 import com.owlplug.plugin.components.PluginFilterState;
+import com.owlplug.plugin.components.PluginSelection;
 import com.owlplug.plugin.components.PluginTaskFactory;
 import com.owlplug.plugin.controllers.dialogs.ExportDialogController;
 import com.owlplug.plugin.controllers.dialogs.NewLinkController;
@@ -31,12 +32,16 @@ import com.owlplug.core.events.LabelsChangedEvent;
 import com.owlplug.core.events.PreferencesChangedEvent;
 import com.owlplug.plugin.events.PluginRefreshEvent;
 import com.owlplug.plugin.model.IPlugin;
+import com.owlplug.plugin.model.Plugin;
 import com.owlplug.plugin.events.PluginScanCompletedEvent;
 import com.owlplug.plugin.events.PluginUpdateEvent;
 import com.owlplug.plugin.repositories.PluginRepository;
 import com.owlplug.plugin.services.PluginService;
+import com.owlplug.uninstall.controllers.SelectionBarController;
+import java.util.List;
 import java.util.Optional;
 import javafx.beans.binding.Bindings;
+import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.MenuItem;
@@ -45,6 +50,8 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeItem;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,6 +81,12 @@ public class PluginsController extends BaseController {
   protected PluginFilterController filterController;
   @Autowired
   protected PluginFilterState filterState;
+  @Autowired
+  private PluginSelection selection;
+  @Autowired
+  private SelectionBarController selectionBarController;
+
+  private List<Plugin> plugins = List.of();
 
   @FXML
   private SplitMenuButton scanMenuButton;
@@ -121,6 +134,14 @@ public class PluginsController extends BaseController {
     treeViewController.bindFilterState(filterState);
     filterBadge.textProperty().bind(Bindings.convert(filterState.activeFilterCountProperty()));
     filterBadge.badgeVisibleProperty().bind(filterState.activeFilterCountProperty().greaterThan(0));
+
+    pluginsContainer.getChildren().add(selectionBarController.createView(
+        () -> plugins, tableController::getVisiblePlugins));
+    selection.versionProperty().addListener(e -> refresh());
+    tableController.getTableView().getItems().addListener(
+        (ListChangeListener<IPlugin>) change -> selectionBarController.refresh());
+    treeViewController.getTreeView().addEventFilter(KeyEvent.KEY_PRESSED, this::toggleSelectionOnSpace);
+    tableController.getTableView().addEventFilter(KeyEvent.KEY_PRESSED, this::toggleSelectionOnSpace);
 
     // Add Plugin Table and TreeView to the scene graph
     pluginsContainer.getChildren().add(treeViewController.getTreeView());
@@ -241,12 +262,24 @@ public class PluginsController extends BaseController {
     Async.supply(() -> pluginRepository.findAll())
         .thenAccept(plugins -> FX.run(() -> {
           String selectedPath = currentSelectionPath();
+          this.plugins = plugins;
           treeViewController.setPlugins(plugins);
           tableController.setPlugins(plugins);
+          selection.synchronize(plugins);
           filterController.refresh();
           refresh();
           restoreSelection(selectedPath);
         }));
+  }
+
+  /** Space checks or unchecks the highlighted plugin for a batch operation. */
+  private void toggleSelectionOnSpace(KeyEvent event) {
+    if (event.getCode() != KeyCode.SPACE) {
+      return;
+    }
+    String path = currentSelectionPath();
+    plugins.stream().filter(p -> p.getPath().equals(path)).findFirst().ifPresent(selection::toggle);
+    event.consume();
   }
 
   private boolean isTableDisplayed() {

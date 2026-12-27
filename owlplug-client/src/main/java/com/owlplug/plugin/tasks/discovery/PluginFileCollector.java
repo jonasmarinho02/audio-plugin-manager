@@ -74,7 +74,9 @@ public class PluginFileCollector {
          */
         boolean nestedPluginDetected = false;
         for (PluginFile previouslyCollectedFile : collectedFiles) {
-          if (file.getAbsolutePath().contains(previouslyCollectedFile.getPluginFile().getAbsolutePath())) {
+          String collectedPath = previouslyCollectedFile.getPluginFile().getAbsolutePath();
+          if (file.getAbsolutePath().equals(collectedPath)
+              || file.getAbsolutePath().startsWith(collectedPath + File.separator)) {
             nestedPluginDetected = true;
             // Early loop exit upon nested plugin detection
             break;

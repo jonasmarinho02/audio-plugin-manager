@@ -24,6 +24,7 @@ import com.owlplug.core.ui.FilterableTreeItem;
 import com.owlplug.core.ui.PathTreeBuilder;
 import com.owlplug.core.ui.TreeViewUtils;
 import com.owlplug.plugin.components.PluginFilterState;
+import com.owlplug.plugin.components.PluginSelection;
 import com.owlplug.plugin.model.IPlugin;
 import com.owlplug.plugin.model.Plugin;
 import com.owlplug.plugin.model.PluginComponent;
@@ -53,6 +54,8 @@ public class PluginTreeViewController extends BaseController {
   private SymlinkRepository symlinkRepository;
   @Autowired
   private LabelService labelService;
+  @Autowired
+  private PluginSelection selection;
 
   private final SimpleStringProperty search = new SimpleStringProperty();
   private final SimpleObjectProperty<Predicate<IPlugin>> filterPredicate = new SimpleObjectProperty<>();
@@ -66,7 +69,8 @@ public class PluginTreeViewController extends BaseController {
     treePluginNode = new FilterableTreeItem<>("(all)");
     treeFileRootNode = new FilterableTreeItem<>("(all)");
 
-    pluginTreeView.setCellFactory(p -> new PluginTreeCell(getApplicationDefaults(), pluginService, labelService));
+    pluginTreeView.setCellFactory(p -> new PluginTreeCell(getApplicationDefaults(), pluginService, labelService,
+        selection));
 
     pluginTreeView.setRoot(treePluginNode);
 

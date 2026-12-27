@@ -116,8 +116,14 @@
                   <PluginStateView fx:id="pluginStateView"/>
                </VBox>
 
+               <!-- Architecture -->
+               <VBox spacing="3.0" GridPane.columnIndex="0" GridPane.rowIndex="3">
+                  <Label text="ARCHITECTURE" styleClass="info-field-label"/>
+                  <Label fx:id="pluginArchitectureLabel" styleClass="info-field-value" text="UNKNOWN"/>
+               </VBox>
+
                <!-- Path (full width) with open folder button -->
-               <VBox spacing="3.0" GridPane.columnIndex="0" GridPane.rowIndex="3" GridPane.columnSpan="2147483647">
+               <VBox spacing="3.0" GridPane.columnIndex="0" GridPane.rowIndex="4" GridPane.columnSpan="2147483647">
                   <Label text="PATH" styleClass="info-field-label"/>
                   <HBox alignment="CENTER_LEFT" spacing="8.0">
                      <Label fx:id="pluginPathLabel" styleClass="info-field-value" text="UNKNOWN"

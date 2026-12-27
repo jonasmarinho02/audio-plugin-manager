@@ -26,7 +26,6 @@ import com.owlplug.core.tasks.TaskExecutionContext;
 import com.owlplug.core.utils.FileUtils;
 import com.owlplug.plugin.events.PluginScanCompletedEvent;
 import com.owlplug.plugin.events.PluginScanStartedEvent;
-import com.owlplug.plugin.model.Plugin;
 import com.owlplug.plugin.repositories.FileStatRepository;
 import com.owlplug.plugin.repositories.PluginFootprintRepository;
 import com.owlplug.plugin.repositories.PluginRepository;
@@ -34,7 +33,6 @@ import com.owlplug.plugin.repositories.SymlinkRepository;
 import com.owlplug.plugin.services.NativeHostService;
 import com.owlplug.plugin.services.PluginService;
 import com.owlplug.plugin.tasks.FileSyncTask;
-import com.owlplug.plugin.tasks.PluginRemoveTask;
 import com.owlplug.plugin.tasks.PluginScanTask;
 import com.owlplug.plugin.tasks.discovery.PluginScanTaskParameters;
 import com.owlplug.project.components.ProjectTaskFactory;
@@ -160,15 +158,5 @@ public class PluginTaskFactory extends BaseTaskFactory {
   }
   
   
-  /**
-   * Creates a {@link PluginRemoveTask}.
-   * @param plugin - plugin to remove
-   * @return task execution context
-   */
-  public TaskExecutionContext createPluginRemoveTask(Plugin plugin) {
-    PluginRemoveTask task = new PluginRemoveTask(plugin, pluginRepository);
-    
-    return create(task);
-  }
 
 }

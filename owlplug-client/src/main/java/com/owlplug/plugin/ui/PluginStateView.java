@@ -37,7 +37,7 @@ public class PluginStateView extends Label {
   public void setPluginState(PluginState state) {
 
     Circle circle = new Circle(0, 0, 2);
-    if (state.equals(PluginState.UNSTABLE)) {
+    if (state.equals(PluginState.UNSTABLE) || state.equals(PluginState.MISSING)) {
       circle.getStyleClass().add("shape-state-unstable");
     } else if (state.equals(PluginState.ACTIVE)) {
       circle.getStyleClass().add("shape-state-active");

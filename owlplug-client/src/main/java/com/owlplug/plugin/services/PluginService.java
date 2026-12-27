@@ -168,6 +168,9 @@ public class PluginService extends BaseService {
 
   public PluginState getPluginState(Plugin plugin) {
 
+    if (plugin.getPath() != null && !new File(plugin.getPath()).exists()) {
+      return PluginState.MISSING;
+    }
     if (plugin.isDisabled()) {
       return PluginState.DISABLED;
     }

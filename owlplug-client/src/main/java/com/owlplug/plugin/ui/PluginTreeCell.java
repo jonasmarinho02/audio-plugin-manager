@@ -23,6 +23,7 @@ import com.owlplug.core.model.IDirectory;
 import com.owlplug.core.services.LabelService;
 import com.owlplug.core.ui.DirectoryNameView;
 import com.owlplug.core.ui.LabelBadgeView;
+import com.owlplug.plugin.components.PluginSelection;
 import com.owlplug.plugin.model.Plugin;
 import com.owlplug.plugin.model.PluginComponent;
 import com.owlplug.plugin.model.PluginDirectory;
@@ -32,6 +33,7 @@ import com.owlplug.plugin.services.PluginService;
 import java.util.List;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TreeCell;
 import javafx.scene.layout.HBox;
@@ -44,12 +46,14 @@ public class PluginTreeCell extends TreeCell<Object> {
   private final PluginService pluginService;
   private final ApplicationDefaults applicationDefaults;
   private final LabelService labelService;
+  private final PluginSelection selection;
 
   public PluginTreeCell(ApplicationDefaults applicationDefaults, PluginService pluginService,
-                        LabelService labelService) {
+                        LabelService labelService, PluginSelection selection) {
     this.applicationDefaults = applicationDefaults;
     this.pluginService = pluginService;
     this.labelService = labelService;
+    this.selection = selection;
   }
 
 
@@ -81,13 +85,18 @@ public class PluginTreeCell extends TreeCell<Object> {
   private void renderPlugin(Plugin plugin) {
     HBox hbox = new HBox(4);
     hbox.setAlignment(Pos.CENTER_LEFT);
+    CheckBox checkBox = new CheckBox();
+    checkBox.setSelected(selection.contains(plugin));
+    checkBox.setFocusTraversable(false);
+    checkBox.setOnAction(e -> selection.toggle(plugin));
+    hbox.getChildren().add(checkBox);
     hbox.getChildren().add(new PluginFormatBadgeView(plugin.getFormat(), applicationDefaults, PluginFormatBadgeView.DisplayMode.ICON_ONLY));
     hbox.getChildren().add(new Label(plugin.getName()));
     Circle circle = new Circle(0, 0, 2);
     hbox.getChildren().add(circle);
 
     PluginState state = pluginService.getPluginState(plugin);
-    if (state.equals(PluginState.UNSTABLE)) {
+    if (state.equals(PluginState.UNSTABLE) || state.equals(PluginState.MISSING)) {
       circle.getStyleClass().add("shape-state-unstable");
     } else if (state.equals(PluginState.ACTIVE)) {
       circle.getStyleClass().add("shape-state-active");

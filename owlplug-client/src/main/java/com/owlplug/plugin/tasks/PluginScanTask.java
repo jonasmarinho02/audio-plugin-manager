@@ -37,6 +37,8 @@ import com.owlplug.plugin.tasks.discovery.DifferentialScanEntityCollector;
 import com.owlplug.plugin.tasks.discovery.PluginScanTaskParameters;
 import com.owlplug.plugin.tasks.discovery.ScopedScanEntityCollector;
 import com.owlplug.plugin.tasks.discovery.fileformats.PluginFile;
+import com.owlplug.uninstall.components.BundleInspector;
+import com.owlplug.uninstall.model.BundleInfo;
 import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
@@ -138,10 +140,10 @@ public class PluginScanTask extends AbstractTask {
               .differentialSymlinks(s);
 
       for (String deleted : collector.getPluginDifferential().getRemoved()) {
-        pluginRepository.deleteByPathContainingIgnoreCase(deleted);
+        pluginRepository.deleteByPath(deleted);
       }
       for (String deleted : collector.getSymlinkDifferential().getRemoved()) {
-        symlinkRepository.deleteByPathContainingIgnoreCase(deleted);
+        symlinkRepository.deleteByPath(deleted);
       }
 
       pluginFiles.addAll(collector.getPluginDifferential().getAdded());
@@ -160,6 +162,9 @@ public class PluginScanTask extends AbstractTask {
 
     for (PluginFile pluginFile : pluginFiles) {
       Plugin plugin = pluginFile.toPlugin();
+      BundleInfo bundleInfo = BundleInspector.inspect(pluginFile.getPluginFile().toPath());
+      plugin.setArchitecture(bundleInfo.architecture());
+      plugin.setManufacturerName(bundleInfo.manufacturer());
       PluginFootprint pluginFootprint = pluginFootprintRepository.findByPath(plugin.getPath());
 
       if (pluginFootprint == null) {
@@ -208,6 +213,7 @@ public class PluginScanTask extends AbstractTask {
         PluginComponent inactiveComponent = new PluginComponent();
         inactiveComponent.setActive(false);
         inactiveComponent.setName(plugin.getName());
+        inactiveComponent.setManufacturerName(plugin.getManufacturerName());
         inactiveComponent.setPluginFormat(plugin.getFormat());
         inactiveComponent.setPlugin(plugin);
         plugin.getComponents().add(inactiveComponent);
@@ -251,7 +257,9 @@ public class PluginScanTask extends AbstractTask {
     plugin.setDescriptiveName(nativePlugin.getDescriptiveName());
     plugin.setVersion(nativePlugin.getVersion());
     plugin.setCategory(nativePlugin.getCategory());
-    plugin.setManufacturerName(nativePlugin.getManufacturerName());
+    if (nativePlugin.getManufacturerName() != null && !nativePlugin.getManufacturerName().isBlank()) {
+      plugin.setManufacturerName(nativePlugin.getManufacturerName());
+    }
     plugin.setIdentifier(nativePlugin.getFileOrIdentifier());
     plugin.setUid(String.valueOf(nativePlugin.getUid()));
 

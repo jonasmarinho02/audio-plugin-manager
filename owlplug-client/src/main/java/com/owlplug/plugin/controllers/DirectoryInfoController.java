@@ -173,7 +173,8 @@ public class DirectoryInfoController extends BaseController {
     pluginDirectoryListView.getItems().setAll(pluginDirectory.getPluginList());
     directoryPluginsTab.setText("Plugins (" + pluginDirectory.getPluginList().size() + ")");
     directoryMetricsTab.setText("0 KB");
-    deleteDirectoryButton.setDisable(!new File(pluginDirectory.getPath()).canWrite());
+    // Access rights are handled by the uninstall service, which can ask for administrator rights
+    deleteDirectoryButton.setDisable(pluginDirectory.isRootDirectory());
 
     String path = pluginDirectory.getPath();
     if (path.endsWith("/")) {

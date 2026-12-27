@@ -68,6 +68,8 @@ public class Plugin implements IPlugin {
   protected PluginFormat format;
   @Enumerated(EnumType.STRING)
   protected PluginType type;
+  @Enumerated(EnumType.STRING)
+  protected BinaryArchitecture architecture;
   @OneToOne
   protected PluginFootprint footprint;
 
@@ -185,6 +187,14 @@ public class Plugin implements IPlugin {
 
   public void setFormat(PluginFormat format) {
     this.format = format;
+  }
+
+  public BinaryArchitecture getArchitecture() {
+    return architecture;
+  }
+
+  public void setArchitecture(BinaryArchitecture architecture) {
+    this.architecture = architecture;
   }
 
   public boolean isNativeCompatible() {

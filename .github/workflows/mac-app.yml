@@ -1,0 +1,69 @@
+name: macOS app
+
+# Tests and packages the application for macOS, then publishes the DMG as a release.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      VERSION: 2.2.0
+      PLATFORM: osx-arm64
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up JDK 27
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: 27
+        cache: 'maven'
+    - name: Download scanner binary
+      run: |
+        scanner=$(cat owlplug-host/src/main/resources/owlplug-scanner.version)
+        curl --fail --location "https://github.com/OwlPlug/owlplug-scanner/releases/download/$scanner/owlplug-scanner-$scanner-$PLATFORM" --output "owlplug-host/src/main/resources/owlplug-scanner-$scanner-$PLATFORM"
+    - name: Test and build
+      run: mvn -B install
+    - name: Build runnable Jar
+      run: cd owlplug-client && mvn -B install spring-boot:repackage -DskipTests
+    - name: Package installer
+      run: cd build && sh ./package-dmg.sh "$VERSION" "$PLATFORM"
+    - name: Start the packaged application
+      run: |
+        dmg="build/output/OwlPlug-$VERSION-$PLATFORM.dmg"
+        yes | PAGER=cat hdiutil attach "$dmg" -nobrowse -mountpoint /tmp/owlplug-dmg > /dev/null
+        cp -R /tmp/owlplug-dmg/OwlPlug.app /tmp/OwlPlug.app
+        hdiutil detach /tmp/owlplug-dmg
+        file /tmp/OwlPlug.app/Contents/MacOS/OwlPlug
+        codesign --verify --deep --verbose=2 /tmp/OwlPlug.app
+        # No network access: a CI run must not be counted as a user
+        export JAVA_TOOL_OPTIONS="-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9"
+        /tmp/OwlPlug.app/Contents/MacOS/OwlPlug > app.log 2>&1 &
+        pid=$!
+        sleep 45
+        screencapture -x screen.png || true
+        kill -0 $pid || { cat app.log; exit 1; }
+        grep "Started OwlPlug" app.log || { cat app.log; exit 1; }
+        kill $pid
+    - name: Upload build
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: owlplug-mac
+        path: |
+          build/output/*.dmg
+          app.log
+          screen.png
+    - name: Publish release
+      if: github.ref == 'refs/heads/main'
+      run: |
+        gh release create "mac-$VERSION-${{ github.run_number }}" "build/output/OwlPlug-$VERSION-$PLATFORM.dmg" \
+          --target "$GITHUB_SHA" --title "OwlPlug $VERSION with uninstall manager (macOS Apple Silicon)" \
+          --notes "Unofficial build of a modified OwlPlug, not signed by Apple. GPL-3.0, source code: this repository at the tagged commit."
